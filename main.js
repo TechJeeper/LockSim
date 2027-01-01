@@ -1,4 +1,4 @@
-import { Lock, LOCKS, TOOLS, Picker, grams } from './sim.js';
+import { Lock, LOCKS, TOOLS, Picker, grams, snug } from './sim.js';
 import { createScene } from './scene.js';
 import * as snd from './audio.js';
 const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -27,7 +27,7 @@ class Tour {
     return a;
   }
 }
-function load(seed = st.seed) { st.seed = seed; st.reload = 0; st.expired = false; st.caught = false; hist.length = 0; lock = new Lock(def(), seed); st.done = false; st.maxF = 0; setF(0); $('result').hidden = true;
+function load(seed = st.seed) { st.seed = seed; st.reload = 0; st.warn = 7; st.expired = false; st.caught = false; hist.length = 0; lock = new Lock(def(), seed); st.done = false; st.maxF = 0; setF(0); $('result').hidden = true;
   text('name', def().name); text('sub', st.mode === 'heat' ? `Lock ${st.heat + 1} of 3, ${def().belt.toLowerCase()} belt, ${lock.pins.length} pins` : `${def().belt} belt, ${lock.pins.length} pins. ${def().note}`);
   $('tags').innerHTML = lock.pins.map((_, i) => `<span><b>${i + 1}</b><u style="text-decoration:none"></u></span>`).join(''); goal() }
 function goal() { if (st.shared && st.mode === 'belt') return text('goal', st.shared.t ? `To beat ${fmt(st.shared.t)}` : 'Shared lock'); const b = st.mode === 'heat' ? save.heat[def().belt] : save.best[def().belt]; text('goal', b ? `Best ${fmt(b)}` : !timed() ? '' : `Gold time ${fmt(def().pace[0] * (st.mode === 'heat' ? 3 : 1))}`) }
@@ -46,6 +46,7 @@ function coach() {
   if (st.demo) return st.demo.cap;
   const P = lock.pins, F = st.F, w = s => P.findIndex(p => p.state === s), deg = lock.angle * 57.3, green = !save.learned;
   const more = touch ? 'slide the Tension bar right' : 'scroll up, press W or use the slider', less = touch ? 'Slide the Tension bar left' : 'Scroll down';
+  if (F >= .15 && st.warn > 0 && lock.tight > .15) return `The ${TOOLS[st.tool].name} is too tall for this keyway, so it rubs and hides the feel. A lower hook, such as the Short or Steep Hook, will fit.`;
   if (closed()) return F < .15 ? `Add light tension: ${more}.` : st.caught ? 'The core jumped and stopped: a security pin has caught. Ease the tension and find the pin that pushes back.' : lock.pf > 4 ? 'That pin is very stiff.' : F > 3.5 ? `Heavy tension hides the feel. ${less}.` : 'Touch each pin in turn. Loose ones spring; the stiff one is next.';
   if (F < .15) return `Add light tension: ${more}.`;
   if (F > 5) return `Far too much tension: several pins jam and none will move. ${less} to 25–50 g.`;
@@ -82,10 +83,11 @@ const canvas = $('view'), pts = new Map(), keys = {}; let gap = 0;
 const ids = Object.keys(TOOLS), shape = t => `<svg viewBox="-8.6 -.5 10.4 5" aria-hidden="true"><path d="M${t.outline.map(([x, y]) => `${Math.max(x, -9).toFixed(2)} ${(-y).toFixed(2)}`).join('L')}Z"/></svg>`;
 $('tools').insertAdjacentHTML('beforeend', `<button id="hooks" aria-haspopup="true" aria-expanded="false" aria-controls="hookMenu"></button>` + ids.filter(k => !TOOLS[k].hook).map(k => `<button data-v="${k}">${TOOLS[k].name}</button>`).join(''));
 $('hookList').innerHTML = ids.filter(k => TOOLS[k].hook).map(k => `<button data-v="${k}">${shape(TOOLS[k])}<span>${TOOLS[k].name}<small>${TOOLS[k].note}</small></span></button>`).join('');
-function setTool(v) { if (!TOOLS[v]) v = 'short'; st.tool = v; if (TOOLS[v].hook) st.hook = v; $('hooks').innerHTML = `<span>${TOOLS[st.hook].name}</span><i aria-hidden="true"></i>`; $('hooks').setAttribute('aria-label', `Hooks, ${TOOLS[st.hook].name}`); $('hooks').setAttribute('data-on', !!TOOLS[v].hook);
+function setTool(v) { if (!TOOLS[v]) v = 'short'; st.tool = v; st.warn = 7; if (TOOLS[v].hook) st.hook = v; $('hooks').innerHTML = `<span>${TOOLS[st.hook].name}</span><i aria-hidden="true"></i>`; $('hooks').setAttribute('aria-label', `Hooks, ${TOOLS[st.hook].name}`); $('hooks').setAttribute('data-on', !!TOOLS[v].hook);
   for (const b of document.querySelectorAll('#tools [data-v],#hookList [data-v]')) b.setAttribute('aria-pressed', b.dataset.v === v) }
 function placeMenu() { const m = $('hookMenu'), r = $('hooks').getBoundingClientRect(); m.style.bottom = `${innerHeight - r.top + 8}px`; m.style.maxHeight = `${r.top - 20}px`; if (sidebar()) { m.style.bottom = '8px'; m.style.maxHeight = `${innerHeight - 16}px`; m.style.left = '12px'; return } m.style.left = `${clamp(r.left, 12, innerWidth - m.offsetWidth - 12)}px` }
 function hookMenu(open, focus) { const m = $('hookMenu'), b = $('hooks'); if (m.hidden === !open) return; m.hidden = !open; b.setAttribute('aria-expanded', open); if (!open) { if (focus) b.focus(); return }
+  for (const e of $('hookList').children) { const t = TOOLS[e.dataset.v]; e.querySelector('small').textContent = snug(e.dataset.v, lock.kb) > .15 ? 'Too tall for this lock: it will rub' : t.note }
   placeMenu(); $('hookList').querySelector(`[data-v=${st.hook}]`).focus() }
 $('hooks').onclick = () => hookMenu($('hookMenu').hidden); $('hookList').onclick = e => { const b = e.target.closest('button'); if (b) { setTool(b.dataset.v); hookMenu(false, !e.detail) } };
 addEventListener('pointerdown', e => { if (!e.target.closest('#hookMenu,#hooks')) hookMenu(false) }, true); addEventListener('resize', () => $('hookMenu').hidden || placeMenu());
@@ -118,7 +120,7 @@ addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListen
 /* ---------- loop ---------- */
 const WORD = { rest: '', binding: 'Binding', false: 'False set', set: 'Set', overset: 'Overset' }; let pads = [90, 200];
 function tick(dt) {
-  st.sayT -= dt;
+  st.sayT -= dt; if (st.F >= .15 && !st.demo) st.warn -= dt;
   if (st.reload > 0 && (st.reload -= dt) <= 0) { st.reload = 0; if (st.demo) { load(); st.demo = new Tour(lock, 1) } else if (st.mode === 'heat') { st.heat++; load(fresh()); st.run = true } }
   if (st.hold) { st.count = 3; $('count').hidden = true; text('cap', `Shared ${def().belt.toLowerCase()} belt lock. Tap the lock or press any key to start the clock.`) }
   else if (st.count > 0) { st.count -= dt; $('count').hidden = st.count <= 0; text('count', String(Math.ceil(st.count))); if (st.count <= 0) st.run = true; setF(0) }

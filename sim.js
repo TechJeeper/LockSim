@@ -5,7 +5,7 @@ export const R = 6.35;            // plug radius; the shear line sits at y = R a
 export const Y0 = -1.2;           // key pins rest here, poking into the keyway
 export const PR = 1.46;           // pin radius
 export const PITCH = 3.96, X0 = 5, KB = -5.4, TOP = R + 11.6;
-const KC = 60, CS = .18, B = .04, MU = .28, TOL = .025, CH = .12, CHL = .08, LIP = .1, KP = 3, KT = 14, CP = .05;
+const KC = 60, CS = .18, B = .04, MU = .28, TOL = .025, CH = .12, CHL = .08, LIP = .1, RUB = 2.5, KP = 3, KT = 14, CP = .05;
 const ARM = 40;                   // wrench lever arm, for showing tension as grams at the fingertip
 export const grams = f => f * R / ARM * 101.97;
 
@@ -57,11 +57,13 @@ export const LOCKS = [
   { belt: 'White',  name: 'Bench trainer',    spec: 'sss',     tol: .36, step: 1, pace: [20, 45, 90],   note: 'Loose and forgiving, and it rakes' },
   { belt: 'Yellow', name: 'Shed padlock',     spec: 'ssss',    tol: .24, step: 2, pace: [25, 60, 120],  note: 'Standard pins' },
   { belt: 'Orange', name: 'Hallway cylinder', spec: 'sspss',   tol: .22, pace: [40, 90, 180],  note: 'One spool: meet your first false set' },
-  { belt: 'Green',  name: 'Front door',       spec: 'spsps',   tol: .19, pace: [50, 110, 210], kb: -4.9, note: 'Two spools' },
+  { belt: 'Green',  name: 'Front door',       spec: 'spsps',   tol: .19, pace: [50, 110, 210], kb: -4.8, note: 'Two spools, snug keyway' },
   { belt: 'Blue',   name: 'Workshop door',    spec: 'sprpsr',  tol: .17, pace: [70, 140, 260], note: 'Spools and serrated drivers' },
   { belt: 'Purple', name: 'Dock office',      spec: 'pmrspm',  tol: .15, pace: [90, 170, 300], kb: -4.6, note: 'Tight keyway. Mushrooms creep, not click' },
   { belt: 'Brown',  name: 'Records room',     spec: 'pRmpRr',  tol: .12, pace: [110, 210, 360], kb: -4.5, note: 'Tight keyway and serrated key pins' },
-  { belt: 'Black',  name: 'The long night',   spec: 'pRmPrMp', tol: .10, pace: [150, 280, 480], kb: -4.6, note: 'Seven pins, tight keyway, everything at once' }];
+  { belt: 'Black',  name: 'The long night',   spec: 'pRmPrMp', tol: .10, pace: [150, 280, 480], kb: -4.4, note: 'Seven pins, tight keyway, everything at once' }];
+/* How many mm too tall a pick is for a keyway */
+export const snug = (tool, kb = KB) => Math.max(0, TOOLS[tool].h + TOOLS[tool].w - (Y0 - kb));
 const TYPE = { s: 'standard', p: 'spool', r: 'serrated', m: 'mushroom' };
 
 export function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
@@ -96,9 +98,10 @@ export class Lock {
   /* F: turning force at the plug surface. (tx, ty): where the hand wants the pick tip. */
   step(dt, F, tx, ty, tool) {
     const P = this.pins, n = P.length; this.time += dt;
-    const { h, w, front, grip } = TOOLS[tool]; ty = Math.max(this.kb + h + w, Math.min(5.2, ty)); tx = Math.max(-5, Math.min(this.len - 1.8, tx));
+    const { h, w, front, grip } = TOOLS[tool]; const tight = this.tight = snug(tool, this.kb), rub = RUB * tight;   // too tall for the keyway: the pick rubs on its walls
+    ty = Math.max(this.kb + h + w, Math.min(5.2, ty)); tx = Math.max(-5, Math.min(this.len - 1.8, tx));
     const held = grip && this.pf > .25 && Math.abs(tx - this.px) < grip && P.some(p => Math.abs(p.x - this.px) < .6);  // a hollowed tip keeps its pin
-    const vx = held ? 0 : (tx - this.px) * Math.min(1, dt * 30); this.px += vx;
+    const vx = held ? 0 : (tx - this.px) * Math.min(1, dt * 30 / (1 + 12 * tight)); this.px += vx;
     this.tilt = Math.max(-.02, Math.min(.3, (this.py - h - .5 + 3.9) / Math.max(8, this.px + 7)));
     // height of the pick under each pin's cone, relative to the tip
     for (let i = 0; i < n; i++) { let b = -99; for (let o = -1.3; o <= 1.31; o += .13) { const x = P[i].x + o - this.px; if (x > front) break; b = Math.max(b, toolTop(tool, x) + x * this.tilt - Math.max(0, Math.abs(o) - .45) * .9) } this.H[i] = b }
@@ -121,7 +124,8 @@ export class Lock {
         if (hold) { if (p.k + p.K > R) p.k = R - p.K; if (p.d < R) p.d = R }
         p.d = Math.max(p.d, p.k + p.K); if (p.d + p.D > TOP - 2.2) { p.d = TOP - 2.2 - p.D; p.k = Math.min(p.k, p.d - p.K) }
       }
-      const fh = KP * (ty - this.py); this.py += (fh - sumP) * t / (CP + t * (KP + kP)); pf += sumP;
+      const fh = KP * (ty - this.py), net = fh - sumP, stuck = Math.abs(net) <= rub; if (!stuck) this.py += (net - Math.sign(net) * rub) * t / (CP + t * (KP + kP));
+      pf += rub ? Math.max(sumP, Math.min(Math.abs(fh), sumP + rub)) : sumP;   // the hand feels the rubbing too
       this.s = Math.max(0, this.s + (F - .1 * Math.sign(F) - sumN - (F < .02 ? 30 * this.s : 0)) * t / (CS + t * kN));
       if (this.s > 2.1) { this.open = true; this.events.push({ t: 'open' }) }
     }
