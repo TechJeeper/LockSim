@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LockSim</title>
+<meta name="claude:search" content="LockSim: realistic 3D lock picking simulator and locksport game in Three.js. Steer a steel pick inside a brass cutaway pin tumbler lock, control tension, and set binding pins while spools, serrated and mushroom pins cause false sets. Practise with the cutaway and coaching, take closed-lock belt tests from white to black, or race three-lock heats against the clock.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="view" tabindex="0" aria-label="Cutaway lock. Move the pointer to move the pick, scroll to change tension. Arrow keys move the pick, W and S change tension."></canvas>
+<p id="load">Pinning the lock…</p>
+<div id="tags" aria-hidden="true"></div>
+<header>
+  <div><h1 id="name">LockSim</h1><p id="sub"></p></div>
+  <div id="clock"><output id="time">0:00.0</output><span id="goal"></span></div>
+</header>
+<div id="count" hidden></div>
+<section id="result" hidden aria-live="polite"><h2 id="rT"></h2><p id="rS"></p><div id="rB"></div><p id="rN"></p><div class="row"><button id="again">Pick it again</button><button id="next" class="go">Next lock</button></div></section>
+<section id="rack" hidden aria-label="Choose a lock"><div class="top"><h2>Choose a lock</h2><button id="close">Close</button></div><div id="list"></div><p>Open a closed lock in a belt test to earn its belt. Locksport has two rules: only pick locks you own, and never pick one that is in use.</p></section>
+<footer>
+  <p id="cap" aria-live="polite"></p>
+  <div id="meters">
+    <div class="m" id="mT"><label for="ten">Tension <output id="tenO">0 g</output></label><input id="ten" type="range" min="0" max="8" step="0.05" value="0"></div>
+    <div class="m"><span>Pick pressure <output id="prO">0 g</output></span><i><b id="prB"></b></i></div>
+    <div class="m"><span>Core turned <output id="coO">0.0°</output></span><i><b id="coB"></b></i></div>
+  </div>
+  <div class="row">
+    <button id="locks">Locks</button>
+    <fieldset id="modes"><legend>Mode</legend><button data-v="practice" aria-pressed="true">Practice</button><button data-v="belt">Belt test</button><button data-v="heat">Race 3 locks</button></fieldset>
+    <fieldset id="tools"><legend>Pick</legend></fieldset>
+    <button id="demo">Show me</button><button id="repin">Repin</button><button id="snd" aria-pressed="true">Sound</button>
+  </div>
+</footer>
+<script type="module" src="main.js"></script>
+</body></html>
