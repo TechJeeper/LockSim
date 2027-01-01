@@ -166,9 +166,18 @@ function boot(d) {
   const q = new URLSearchParams(location.search), ql = +q.get('lock'), qp = +q.get('pins'), qt = +q.get('t');
   if (Number.isInteger(ql) && ql >= 1 && ql <= 8 && Number.isInteger(qp) && qp > 0 && qp <= 1e7) { st.shared = { seed: qp, t: qt > 0 && qt < 3600 ? qt : 0 }; st.li = ql - 1; st.hold = true; const go = e => { if (e.type === 'keydown' || e.target === canvas) { st.hold = false; removeEventListener('pointerdown', go); removeEventListener('keydown', go) } }; addEventListener('pointerdown', go); addEventListener('keydown', go) }
   start(st.shared ? 'belt' : 'practice', !st.shared); fit(); if (!st.shared && d.li == null && !matchMedia('(prefers-reduced-motion:reduce)').matches) demo(); $('load').remove();
-  const frame = dt => { tick(dt); view.draw(dt, { lock, tool: st.tool, F: st.F, blind: closed(), padTop: pads[0] + (closed() ? sidebar() ? 26 : innerWidth < 720 ? 74 : 0 : 0), padBottom: pads[1], teach: teaching(), fitRight: sidebar(), padRight: !$('result').hidden && innerWidth > 900 ? 380 : 0 }); hud(dt) };
+  const frame = dt => { tick(dt); view.draw(dt, { lock, tool: st.tool, F: st.F, blind: closed(), padTop: pads[0] + (closed() ? sidebar() ? 26 : innerWidth < 720 ? 74 : 0 : 0), padBottom: pads[1], teach: teaching(), fitRight: sidebar(), padRight: !$('result').hidden && innerWidth > 900 ? 380 : 0 }); hud(dt); offerInstall(dt) };
   const loop = now => { const raw = (now - last) / 1000, dt = clamp(raw, .001, .05); last = now; if (st.run && timed() && raw > dt) { st.clock += raw - dt; lock.time += raw - dt }   // hiding the tab does not stop a test clock
     frame(dt); slow = raw > .034 && raw < .3 ? slow + 1 : Math.max(0, slow - 1); if (slow > 40 && dpr > .8) { dpr = Math.max(.75, dpr * .8); slow = 0; fit() } requestAnimationFrame(loop) }; requestAnimationFrame(loop);
   self.sim = { st, frame, get lock() { return lock }, view, start, demo };
 }
+/* One offer, ever, to add the game to a phone's home screen. Android hands us its own prompt; iPhone only allows instructions. */
+const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1; let askInstall = null, played = 0;
+addEventListener('beforeinstallprompt', e => { if (touch) { e.preventDefault(); askInstall = e } });
+addEventListener('appinstalled', () => { save.asked = 1; store(); $('install').hidden = true });
+function offerInstall(dt) { if (save.asked || !touch || self !== top || navigator.standalone || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches || !(askInstall || iOS)) return;
+  if (!st.demo) played += dt; const quiet = !st.demo && !timed() && $('rack').hidden && $('hookMenu').hidden && !pts.size; if (!quiet || !(lock.open && st.done && played > 3 || played > 60 && st.F < .15)) return;
+  save.asked = 1; store(); if (!askInstall) { text('inHow', 'Tap the Share button in your browser, then “Add to Home Screen”.'); $('inYes').hidden = true; text('inNo', 'Got it') } $('install').hidden = false }
+$('inNo').onclick = () => { $('install').hidden = true };
+$('inYes').onclick = async () => { $('install').hidden = true; const p = askInstall; askInstall = null; await p?.prompt() };
 const hot = self.claude?.hot; hot?.snapshot?.(() => ({ li: st.li, seed: st.seed, tool: st.tool })); hot?.ready ? hot.ready(d => boot(d || {})) : boot(hot?.data ?? {});

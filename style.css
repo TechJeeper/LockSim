@@ -56,3 +56,4 @@ footer{inset:0 0 0 auto;width:330px;padding:8px 12px;background:var(--panel);ove
 @media(max-height:460px) and (orientation:landscape){#feel{left:14px;right:auto;top:66px;width:190px}#feel canvas{height:46px}#feel p{font-size:11px;gap:7px;white-space:nowrap}}
 #result{z-index:1}#result .row{position:sticky;bottom:-18px;margin:0 -20px -18px;padding:10px 20px 18px;background:var(--panel)}
 @media(max-width:720px){#result{max-height:50%;padding:14px 16px}#result .row{bottom:-14px;margin:0 -16px -14px;padding:8px 16px 14px}#result .row{gap:5px}#result button{padding:0 7px;font-size:14px}}
+#install{left:12px;right:12px;bottom:12px;max-width:420px;margin:auto;padding:16px;z-index:3;display:grid;grid-template-columns:56px 1fr;gap:12px 14px;box-shadow:0 8px 40px #0009}#install img{border-radius:13px}#install h2{font-size:19px}#install p{margin:4px 0 0;font-size:15px}#install .row{grid-column:1/-1;justify-content:flex-end}
