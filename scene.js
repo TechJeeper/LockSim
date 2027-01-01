@@ -58,6 +58,11 @@ export function createScene(canvas) {
     seg.forEach((s, i) => { const A = pts[i], B = pts[i + 1], na = nn(i, i - 1), nb = nn(i, i + 1), b = a + s[2];
       for (const [x, P, q, v] of [[x0, A, na, a], [x1, A, na, a], [x1, B, nb, b], [x0, A, na, a], [x1, B, nb, b], [x0, B, nb, b]]) { p.push(x, P[1], P[0]); n.push(...q); u.push(x, v) } a = b });
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); return g };
+  /* rear half of the core's round surface, with a half-round mouth where each pin chamber breaks through the sawn edge */
+  const drilled = (xs, w, len, r, rows = 44) => { const cols = [0], p = [], n = [], u = [], id = []; for (const x of xs) for (let i = 0; i <= 24; i++) cols.push(x - w * Math.cos(i / 24 * PI)); cols.push(len);
+    cols.forEach((x, i) => { const z = Math.sqrt(Math.max(0, ...xs.map(c => w * w - (x - c) ** 2))), a = Math.asin(z / r);
+      for (let j = 0; j <= rows; j++) { const t = mix(a, PI, j / rows), k = i * (rows + 1) + j; p.push(x, Math.cos(t) * r, -Math.sin(t) * r); n.push(0, Math.cos(t), -Math.sin(t)); u.push(x, t * r); if (j < rows && i + 1 < cols.length) id.push(k, k + rows + 1, k + 1, k + 1, k + rows + 1, k + rows + 2) } });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(id); return g };
   const arc = (r, a, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const t = mix(a, b, i / n); return [Math.sin(t) * r, Math.cos(t) * r] });      // [z, y]; angle 0 is up, negative is the far side
   const slab = (pts, depth, bev) => { const g = new T.ExtrudeGeometry(new T.Shape(pts.map(p => new T.Vector2(...p))), { depth: depth - bev * 2, bevelEnabled: true, bevelSize: bev, bevelOffset: -bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 1 }); g.translate(0, 0, -depth + bev); return g }; // front at z = 0
   const endcap = (pts, depth, bev) => slab(pts, depth, bev).rotateY(-PI / 2);                     // shape x becomes world z, front looks along -x
@@ -91,12 +96,12 @@ export function createScene(canvas) {
     mesh(ribbon(houseHalf, .1, len), M.body, g); mesh(ribbon(houseHalf, .1, len), M.body, shell).scale.z = -1;
     const cap = [...houseHalf, ...arc(RP + .08, -PI, 0, 40)]; mesh(endcap(cap, .6, .1), M.body, g); mesh(endcap(cap, .6, .1), M.body, shell).scale.z = -1;
     const bore = (y0, y1, p, x) => mesh(new T.CylinderGeometry(w, w, y1 - y0, 24, 1, true, PI / 2, PI), p === g ? M.bore : M.pbore, p, x, (y0 + y1) / 2, -.02);
-    for (const x of xs) { bore(RP, TOP, g, x); { const q = bore(Y0 - .15, RP - .05, plug, x).geometry.attributes.position, m = (Y0 - .15 + RP - .05) / 2; for (let i = 0; i < q.count; i++) if (q.getY(i) > 0) q.setY(i, Math.sqrt((RP - .07) ** 2 - (q.getZ(i) - .02) ** 2) - m) }   // chamber mouths follow the round core
+    for (const x of xs) { bore(RP, TOP, g, x); { const q = bore(Y0 - .15, RP - .05, plug, x).geometry.attributes.position, m = (Y0 - .15 + RP - .05) / 2; for (let i = 0; i < q.count; i++) if (q.getY(i) > 0) q.setY(i, Math.sqrt((RP - .03) ** 2 - (q.getZ(i) - .02) ** 2) - m) }   // chamber mouths follow the round core
       const c = mesh(new T.CircleGeometry(w, 20, 0, PI), M.bore, g, x, TOP - .01, 0); c.rotation.x = PI / 2; c.rotation.z = PI }
     // plug: rear half with sawn faces, plus the front half that closes it
     let a = 0; for (const x of [...xs, len + 2 * w]) { const b = Math.min(x - w, len); if (b - a > .1) mesh(slab([[a, KTOP], [b, KTOP], [b, RP - .1], [a, RP - .1]], .7, .07), M.plug, plug); a = x + w }
     mesh(slab([[0, -RP + .05], [len, -RP + .05], [len, lock.kb], [0, lock.kb]], .7, .06), M.plug, plug);
-    mesh(ribbon(FL, -.77, len), M.way, plug); mesh(ribbon(arc(RP - .03, 0, -PI), 0, len), M.plug, plug);
+    mesh(ribbon(FL, -.77, len), M.way, plug); mesh(drilled(xs, w, len, RP - .03), M.plug, plug);
     mesh(ribbon(FR, -.77, len), M.way, pshell); mesh(ribbon(arc(RP - .03, 0, PI), 0, len), M.plug, pshell);
     // the faceplate slot is cut a hair wider than the keyway lining: coincident walls flicker through each other
     const slot = W => W.map(([z, y]) => [z + Math.sign(z) * .07, y === lock.kb ? y - .07 : y === KTOP ? y + .07 : y]).reverse();
