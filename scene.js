@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { R as RP, Y0, PR, TOP, KB, TOOLS, cut, rng } from './sim.js';
-const PI = Math.PI, KTOP = 1.7, OUT = 8.6, LID = TOP + 1.3, BENCH = -21;
+const PI = Math.PI, KTOP = 1.7, OUT = 8.6, FLUSH = Math.sqrt((RP - .03) ** 2 - PR * PR) - .03, LID = TOP + 1.3, BENCH = -21;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, ease = v => { v = clamp(v); return v * v * (3 - 2 * v) };
 
 export function createScene(canvas) {
@@ -91,9 +91,10 @@ export function createScene(canvas) {
     mesh(ribbon(houseHalf, .1, len), M.body, g); mesh(ribbon(houseHalf, .1, len), M.body, shell).scale.z = -1;
     const cap = [...houseHalf, ...arc(RP + .08, -PI, 0, 40)]; mesh(endcap(cap, .6, .1), M.body, g); mesh(endcap(cap, .6, .1), M.body, shell).scale.z = -1;
     const bore = (y0, y1, p, x) => mesh(new T.CylinderGeometry(w, w, y1 - y0, 24, 1, true, PI / 2, PI), p === g ? M.bore : M.pbore, p, x, (y0 + y1) / 2, -.02);
-    for (const x of xs) { bore(RP, TOP, g, x); bore(Y0 - .15, RP - .05, plug, x); const c = mesh(new T.CircleGeometry(w, 20, 0, PI), M.bore, g, x, TOP - .01, 0); c.rotation.x = PI / 2; c.rotation.z = PI }
+    for (const x of xs) { bore(RP, TOP, g, x); { const q = bore(Y0 - .15, RP - .05, plug, x).geometry.attributes.position, m = (Y0 - .15 + RP - .05) / 2; for (let i = 0; i < q.count; i++) if (q.getY(i) > 0) q.setY(i, Math.sqrt((RP - .07) ** 2 - (q.getZ(i) - .02) ** 2) - m) }   // chamber mouths follow the round core
+      const c = mesh(new T.CircleGeometry(w, 20, 0, PI), M.bore, g, x, TOP - .01, 0); c.rotation.x = PI / 2; c.rotation.z = PI }
     // plug: rear half with sawn faces, plus the front half that closes it
-    let a = 0; for (const x of [...xs, len + 2 * w]) { const b = Math.min(x - w, len); if (b - a > .1) mesh(slab([[a, KTOP], [b, KTOP], [b, RP - .05], [a, RP - .05]], .7, .07), M.plug, plug); a = x + w }
+    let a = 0; for (const x of [...xs, len + 2 * w]) { const b = Math.min(x - w, len); if (b - a > .1) mesh(slab([[a, KTOP], [b, KTOP], [b, RP - .1], [a, RP - .1]], .7, .07), M.plug, plug); a = x + w }
     mesh(slab([[0, -RP + .05], [len, -RP + .05], [len, lock.kb], [0, lock.kb]], .7, .06), M.plug, plug);
     mesh(ribbon(FL, -.77, len), M.way, plug); mesh(ribbon(arc(RP - .03, 0, -PI), 0, len), M.plug, plug);
     mesh(ribbon(FR, -.77, len), M.way, pshell); mesh(ribbon(arc(RP - .03, 0, PI), 0, len), M.plug, pshell);
@@ -134,7 +135,8 @@ export function createScene(canvas) {
     v.blind = clamp(v.blind + Math.sign((o.blind ? 1 : 0) - v.blind) * dt * 1.6); if (Math.abs(v.blind - (o.blind ? 1 : 0)) < dt * 1.7) v.blind = o.blind ? 1 : 0;
     const b = ease(v.blind); L.shear.visible = !!o.teach && !k.open; L.shell.visible = L.pshell.visible = b > 0; L.shell.position.z = L.pshell.position.z = (1 - b) * 70 - .24;  // halves overlap by their edge break, so the seam closes
     v.turn = k.open ? mix(v.turn, 1.35, 1 - Math.exp(-dt * 7)) : k.angle; L.plug.rotation.x = wrench.rotation.x = v.turn;
-    k.pins.forEach((p, i) => { L.keys[i].position.y = p.k; L.drv[i].position.y = k.open ? Math.max(p.d, RP) : p.d; setSpring(L.spr[i], L.drv[i].position.y + p.D, TOP) });
+    const sunk = k.open ? clamp(v.turn / .3) : 0;   // a flat pin top has to sit below the round core, or its edges stick out as it turns
+    k.pins.forEach((p, i) => { L.keys[i].position.y = Math.min(p.k, mix(p.k, FLUSH - p.K, sunk)); L.drv[i].position.y = k.open ? Math.max(p.d, RP) : p.d; setSpring(L.spr[i], L.drv[i].position.y + p.D, TOP) });
     for (const id in toolM) toolM[id].visible = id === o.tool; toolG.position.set(k.px, k.py, 0); toolG.rotation.z = k.tilt || 0; bend(Math.round(Math.min(8, o.F) * 12) / 96);
     const W = size.w, H = size.h, az = mix(-.34, -.98, b) + user.az, el = clamp(mix(.15, .2, b) + user.el, -.1, 1.3), asp = W / H, use = clamp((H - o.padTop - o.padBottom) / H, .3, 1), t = Math.tan(cam.fov * PI / 360);
     const needW = L.len + (asp < .9 ? 9 : 22), needH = 31, D = Math.max(needH / 2 / t / use, needW / 2 / (t * asp * (1 - (o.fitRight || 0) / W))) * user.z, cx = L.len / 2 + (asp < .9 ? .5 : -3) - b * 5, cy = 5;
