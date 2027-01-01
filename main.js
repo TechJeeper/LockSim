@@ -50,7 +50,7 @@ function coach() {
   if (closed()) return F < .15 ? `Add light tension: ${more}.` : st.caught ? 'The core jumped and stopped: a security pin has caught. Ease the tension and find the pin that pushes back.' : lock.pf > 4 ? 'That pin is very stiff.' : F > 3.5 ? `Heavy tension hides the feel. ${less}.` : 'Touch each pin in turn. Loose ones spring; the stiff one is next.';
   if (F < .15) return `Add light tension: ${more}.`;
   if (F > 5) return `Far too much tension: several pins jam and none will move. ${less} to 25–50 g.`;
-  let i = w('overset'); if (i >= 0) return `Pin ${i + 1} is overset: lifted too far. It is trapped above the line. Lower the pick, ease the tension until it drops, then lift more gently.`;
+  let i = w('overset'); if (i >= 0) return `Pin ${i + 1} is overset: lifted too far and trapped above the line. Lower the pick and ease the tension until it drops, or press Reset to start over.`;
   i = w('false'); if (i >= 0) return `False set: the core has caught in the narrow waist of pin ${i + 1}, a ${P[i].type} pin. Ease the tension and lift slowly so the core can turn back.`;
   const b = P.map((p, i) => [p.N, i]).filter(a => P[a[1]].state === 'binding').sort((a, b) => b[0] - a[0]);
   if (F > 3.5) return `${b.length > 1 ? `${b.length} pins are jammed together.` : 'That is more tension than you need.'} ${less} to 25–50 g.`;
@@ -100,7 +100,7 @@ $('share').onclick = async () => { const u = `${SITE}?lock=${st.li + 1}&pins=${s
 $('demo').onclick = demo; $('repin').onclick = () => { st.shared = null; st.seed = fresh(); start(st.mode, true) };
 $('locks').onclick = rack; $('close').onclick = () => { $('rack').hidden = true; $('locks').focus() };
 $('list').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.shared = null; st.li = +b.dataset.i; save.li = st.li; store(); st.seed = 1; $('rack').hidden = true; text('demo', 'Show me'); start(st.mode) };
-$('again').onclick = () => start(st.mode); $('next').onclick = () => { if (st.expired) start('practice'); else if (st.mode === 'practice') start('blind'); else if (st.mode === 'blind') start('belt'); else if (st.shared) { st.shared = null; start('belt') } else if (st.li < 7) { st.li++; save.li = st.li; store(); st.seed = 1; start(st.mode) } else start('heat') };
+$('again').onclick = $('reset').onclick = () => start(st.mode); $('next').onclick = () => { if (st.expired) start('practice'); else if (st.mode === 'practice') start('blind'); else if (st.mode === 'blind') start('belt'); else if (st.shared) { st.shared = null; start('belt') } else if (st.li < 7) { st.li++; save.li = st.li; store(); st.seed = 1; start(st.mode) } else start('heat') };
 $('snd').onclick = () => { st.muted = !st.muted; $('snd').setAttribute('aria-pressed', !st.muted); snd.wake(); snd.mute(st.muted) };
 $('hap').hidden = !canBuzz; $('hap').setAttribute('aria-pressed', !save.still); $('hap').onclick = () => { save.still = !save.still; store(); $('hap').setAttribute('aria-pressed', !save.still); if (save.still) navigator.vibrate(0); else buzz('set') };
 addEventListener('pointerdown', () => snd.wake(), true); addEventListener('keydown', () => snd.wake(), true);
