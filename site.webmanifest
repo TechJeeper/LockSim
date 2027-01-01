@@ -1,0 +1,31 @@
+{
+  "name": "LockSim: Realistic 3D Lock Picking Simulator",
+  "short_name": "LockSim",
+  "description": "Learn to pick locks in a realistic 3D simulator. Feel binding pins, false sets and security pins, earn belts and race the clock. Free in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c2733",
+  "theme_color": "#0c2733",
+  "categories": [
+    "games",
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

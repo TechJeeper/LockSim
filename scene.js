@@ -1,7 +1,7 @@
 /* The bench, the cutaway lock and the tools. 1 unit = 1 mm. */
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { R as RP, Y0, PR, TOP, KB, TOOLS, toolTop, cut, rng } from './sim.js';
+import { R as RP, Y0, PR, TOP, KB, TOOLS, cut, rng } from './sim.js';
 const PI = Math.PI, KTOP = 1.7, OUT = 8.6, LID = TOP + 1.3, BENCH = -21;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, ease = v => { v = clamp(v); return v * v * (3 - 2 * v) };
 
@@ -38,6 +38,7 @@ export function createScene(canvas) {
   const metal = (color, rough, ns, rx, ry, o = {}) => new T.MeshPhysicalMaterial({ color, metalness: 1, roughness: rough, side: T.DoubleSide, normalMap: rep(brushN, rx, ry), normalScale: new T.Vector2(ns, ns), roughnessMap: rep(brushR, rx, ry), ...o });
   const M = { face: metal(0xb9c0c4, .5, .22, .03, .32), body: metal(0xc9ced2, .46, .16, .03, .3), plug: metal(0xe6b558, .4, .22, .03, .32), bore: metal(0x4a4f54, .62, .4, 1, 3), pbore: metal(0x8a6228, .62, .5, 1, 3), way: metal(0xa87c36, .56, .25, .03, .3),
     key: metal(0xe3b04f, .32, .3, 1, 3), drv: metal(0xd9dee3, .27, .3, 1, 3), spring: metal(0xc8cdd2, .3, .1, 6, 1), pick: metal(0xd5dadd, .3, .1, .02, .5), wrench: metal(0x8f979d, .42, .4, .1, .1), dark: metal(0x56646d, .5, .3, .05, .05),
+    rubber: new T.MeshPhysicalMaterial({ color: 0x1b1e21, roughness: .62, clearcoat: .25, clearcoatRoughness: .5, normalMap: rep(grainN, .1, .1), normalScale: new T.Vector2(.12, .12) }),
     grip: new T.MeshPhysicalMaterial({ color: 0x8d2417, roughness: .5, clearcoat: .5, clearcoatRoughness: .3, normalMap: rep(grainN, .1, .1), normalScale: new T.Vector2(.15, .15) }) };
 
   /* bench mat with a 10 mm grid */
@@ -81,7 +82,7 @@ export function createScene(canvas) {
     g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(id); const m = mesh(g, M.spring, parent, x); m.frustumCulled = false; return m }
   function setSpring(m, y0, y1) { if (Math.abs((m.userData.h || 0) - y0) < .002) return; m.userData.h = y0; const u = m.geometry.userData, a = m.geometry.attributes.position; for (let i = 0; i < u.t.length; i++) a.array[i * 3 + 1] = mix(y0 + .15, y1 - .15, u.t[i]) + u.o[i]; a.needsUpdate = true }
 
-  function setLock(lock) {
+  function setLock(lock) { const floor = W => W.map(([z, y]) => [z, y === KB ? lock.kb : y]), FL = floor(WL), FR = floor(WR);
     if (L) { scene.remove(L.g); L.g.traverse(o => o.geometry?.dispose()) }
     const g = new T.Group(), plug = new T.Group(), shell = new T.Group(), pshell = new T.Group(), len = lock.len, n = lock.pins.length, xs = lock.pins.map(p => p.x), w = 1.56; scene.add(g); g.add(plug, shell); plug.add(pshell);
     // housing: sawn face with the spring chambers notched into it
@@ -93,26 +94,29 @@ export function createScene(canvas) {
     for (const x of xs) { bore(RP, TOP, g, x); bore(Y0 - .15, RP - .05, plug, x); const c = mesh(new T.CircleGeometry(w, 20, 0, PI), M.bore, g, x, TOP - .01, 0); c.rotation.x = PI / 2; c.rotation.z = PI }
     // plug: rear half with sawn faces, plus the front half that closes it
     let a = 0; for (const x of [...xs, len + 2 * w]) { const b = Math.min(x - w, len); if (b - a > .1) mesh(slab([[a, KTOP], [b, KTOP], [b, RP - .05], [a, RP - .05]], .7, .07), M.plug, plug); a = x + w }
-    mesh(slab([[0, -RP + .05], [len, -RP + .05], [len, KB], [0, KB]], .7, .06), M.plug, plug);
-    mesh(ribbon(WL, -.9, len), M.way, plug); mesh(ribbon(arc(RP - .03, 0, -PI), 0, len), M.plug, plug);
-    mesh(ribbon(WR, -.9, len), M.way, pshell); mesh(ribbon(arc(RP - .03, 0, PI), 0, len), M.plug, pshell);
-    const fL = [...arc(7.1, -PI, 0, 44), ...[...WL].reverse()], fR = [...arc(7.1, PI, 0, 44), ...[...WR].reverse()];
+    mesh(slab([[0, -RP + .05], [len, -RP + .05], [len, lock.kb], [0, lock.kb]], .7, .06), M.plug, plug);
+    mesh(ribbon(FL, -.77, len), M.way, plug); mesh(ribbon(arc(RP - .03, 0, -PI), 0, len), M.plug, plug);
+    mesh(ribbon(FR, -.77, len), M.way, pshell); mesh(ribbon(arc(RP - .03, 0, PI), 0, len), M.plug, pshell);
+    // the faceplate slot is cut a hair wider than the keyway lining: coincident walls flicker through each other
+    const slot = W => W.map(([z, y]) => [z + Math.sign(z) * .07, y === lock.kb ? y - .07 : y === KTOP ? y + .07 : y]).reverse();
+    const fL = [...arc(7.1, -PI, 0, 44), ...slot(FL)], fR = [...arc(7.1, PI, 0, 44), ...slot(FR)];
     mesh(endcap(fL, .96, .12), M.plug, plug, -.9); mesh(endcap(fR, .96, .12), M.plug, pshell, -.9);
     const keys = lock.pins.map(p => mesh(pinGeo(p.ktype, p.K, 1), M.key, plug, p.x)), drv = lock.pins.map(p => mesh(pinGeo(p.type, p.D, 0), M.drv, g, p.x)), spr = lock.pins.map(p => springMesh(g, p.x));
+    // the shear line, drawn only while teaching
+    const shear = new T.Mesh(new T.BoxGeometry(len + .6, .09, .02), new T.MeshBasicMaterial({ color: 0x8fe0d2 })); shear.position.set(len / 2, RP, PR + .25); g.add(shear);
     // stand
     mesh(new RoundedBoxGeometry(5, 11 - BENCH, 15, 4, .8), M.dark, g, len + 2.6, (11 + BENCH) / 2, -2); mesh(new RoundedBoxGeometry(len + 22, 2.4, 30, 4, .7), M.dark, g, len / 2 + 2, BENCH + 1.2, -6);
     for (const y of [6, -3]) { const s = mesh(new T.CylinderGeometry(1.6, 1.6, 1.2, 32), M.drv, g, len + 2.6, y, 5.9); s.rotation.x = PI / 2; const h = mesh(new T.CylinderGeometry(.8, .8, .1, 6), M.dark, g, len + 2.6, y, 6.52); h.rotation.x = PI / 2 }
-    L = { g, plug, shell, pshell, keys, drv, spr, len, lock };
+    L = { shear, g, plug, shell, pshell, keys, drv, spr, len, lock };
   }
 
   /* ---------- tools: the drawn outline is the one the pins feel ---------- */
   const toolG = new T.Group(); scene.add(toolG); const toolM = {};
-  for (const id in TOOLS) { const h = TOOLS[id].h, top = [], bot = [], g = new T.Group(), xs = []; for (let x = -46; x < -9; x += 4) xs.push(x); for (let x = -9; x <= .74; x += .07) xs.push(x); xs.push(.74);
-    for (const x of xs) { const t = toolTop(id, x); top.push([x, t]); bot.push([x, x > -.9 ? Math.min(t - .12, mix(-h - 1.1, t - .5, ease((x + .9) / 1.5))) : -h - 1.1]) }
-    mesh(slab([...top, ...bot.reverse()], .56, .09).translate(0, 0, .28), M.pick, g);
+  for (const id in TOOLS) { const { h, hook, outline } = TOOLS[id], g = new T.Group();
+    mesh(slab(outline, .6, .07).translate(0, 0, .3), M.pick, g);
     const hg = new T.Shape(); hg.moveTo(-34, -h - 2); hg.bezierCurveTo(-38, -h - 4.2, -52, -h - 2.6, -62, -h - 4.4); hg.bezierCurveTo(-96, -h - 6.4, -112, -h - 6, -116, -h - 3); hg.bezierCurveTo(-118, -h + .6, -112, -h + 3.4, -96, -h + 3.6); hg.bezierCurveTo(-76, -h + 3.8, -44, -h + 1.9, -34, -h + .6);
-    const e = new T.ExtrudeGeometry(hg, { depth: 1.6, bevelEnabled: true, bevelSize: .8, bevelOffset: -.8, bevelThickness: 1, bevelSegments: 5, curveSegments: 20 }); e.translate(0, 0, -.8); mesh(e, M.grip, g);
-    for (const x of [-44, -74, -104]) { const r = mesh(new T.CylinderGeometry(1, 1, 3.9, 24), M.key, g, x, -h - (x < -60 ? 1.1 : .9), 0); r.rotation.x = PI / 2 }
+    const e = new T.ExtrudeGeometry(hg, { depth: 1.6, bevelEnabled: true, bevelSize: .8, bevelOffset: -.8, bevelThickness: 1, bevelSegments: 5, curveSegments: 20 }); e.translate(0, 0, -.8); mesh(e, hook ? M.rubber : M.grip, g);
+    if (!hook) for (const x of [-44, -74, -104]) { const r = mesh(new T.CylinderGeometry(1, 1, 3.9, 24), M.key, g, x, -h - (x < -60 ? 1.1 : .9), 0); r.rotation.x = PI / 2 }
     g.visible = false; toolG.add(g); toolM[id] = g }
   const wrench = new T.Group(); scene.add(wrench); const barPts = k => new T.CatmullRomCurve3([[5.5, 0, 0], [0, 0, 0], [-2.6, 0, 0], [-4.1, -.1, .7], [-4.5, -.3, 2.4], [-4.5, -1.2 - k * .5, 12], [-4.5, -3 - k * 2.2, 24], [-4.5, -5.4 - k * 4.8, 36]].map(p => new T.Vector3(...p)), false, 'catmullrom', .4);
   const barS = new T.Shape([[-.42, -.55], [.42, -.55], [.42, .55], [-.42, .55]].map(p => new T.Vector2(...p))); let bar = null, barK = -1;
@@ -126,15 +130,15 @@ export function createScene(canvas) {
   /* ---------- per-frame ---------- */
   const user = { az: 0, el: 0, z: 1 }, v = { blind: 0, turn: 0, side: 0 }, size = { w: 1, h: 1, dpr: 1 }, ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 0, 1), 0), tmp = new T.Vector3();
   function draw(dt, o) { // o: {lock, tool, F, blind, padTop, padBottom}
-    const k = o.lock; if (L?.lock !== k) setLock(k);
+    const k = o.lock; if (L?.lock !== k) { setLock(k); if (o.blind) v.blind = 1; wrench.position.y = k.kb - KB }   // a closed lock never shows its pins first
     v.blind = clamp(v.blind + Math.sign((o.blind ? 1 : 0) - v.blind) * dt * 1.6); if (Math.abs(v.blind - (o.blind ? 1 : 0)) < dt * 1.7) v.blind = o.blind ? 1 : 0;
-    const b = ease(v.blind); L.shell.visible = L.pshell.visible = b > 0; L.shell.position.z = L.pshell.position.z = (1 - b) * 70 - .24;  // halves overlap by their edge break, so the seam closes
+    const b = ease(v.blind); L.shear.visible = !!o.teach && !k.open; L.shell.visible = L.pshell.visible = b > 0; L.shell.position.z = L.pshell.position.z = (1 - b) * 70 - .24;  // halves overlap by their edge break, so the seam closes
     v.turn = k.open ? mix(v.turn, 1.35, 1 - Math.exp(-dt * 7)) : k.angle; L.plug.rotation.x = wrench.rotation.x = v.turn;
     k.pins.forEach((p, i) => { L.keys[i].position.y = p.k; L.drv[i].position.y = k.open ? Math.max(p.d, RP) : p.d; setSpring(L.spr[i], L.drv[i].position.y + p.D, TOP) });
     for (const id in toolM) toolM[id].visible = id === o.tool; toolG.position.set(k.px, k.py, 0); toolG.rotation.z = k.tilt || 0; bend(Math.round(Math.min(8, o.F) * 12) / 96);
     const W = size.w, H = size.h, az = mix(-.34, -.98, b) + user.az, el = clamp(mix(.15, .2, b) + user.el, -.1, 1.3), asp = W / H, use = clamp((H - o.padTop - o.padBottom) / H, .3, 1), t = Math.tan(cam.fov * PI / 360);
-    const needW = L.len + (asp < .9 ? 9 : 22), needH = 31, D = Math.max(needH / 2 / t / use, needW / 2 / (t * asp)) * user.z, cx = L.len / 2 + (asp < .9 ? .5 : -3) - b * 5, cy = 5;
-    cam.aspect = asp; cam.position.set(cx + Math.sin(az) * Math.cos(el) * D, cy + Math.sin(el) * D, Math.cos(az) * Math.cos(el) * D); cam.lookAt(cx, cy, 0); v.side += ((o.padRight || 0) - v.side) * (1 - Math.exp(-dt * 6)); cam.setViewOffset(W, H, v.side / 2, (o.padBottom - o.padTop) / 2, W, H); cam.updateMatrixWorld();
+    const needW = L.len + (asp < .9 ? 9 : 22), needH = 31, D = Math.max(needH / 2 / t / use, needW / 2 / (t * asp * (1 - (o.fitRight || 0) / W))) * user.z, cx = L.len / 2 + (asp < .9 ? .5 : -3) - b * 5, cy = 5;
+    cam.aspect = asp; cam.position.set(cx + Math.sin(az) * Math.cos(el) * D, cy + Math.sin(el) * D, Math.cos(az) * Math.cos(el) * D); cam.lookAt(cx, cy, 0); v.side += ((o.fitRight || o.padRight || 0) - v.side) * (1 - Math.exp(-dt * 6)); cam.setViewOffset(W, H, v.side / 2, (o.padBottom - o.padTop) / 2, W, H); cam.updateMatrixWorld();
     scene.fog.near = D + 30; scene.fog.far = D + 260; R.render(scene, cam);
   }
   return { draw, user, R,
