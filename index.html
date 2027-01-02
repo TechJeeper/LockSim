@@ -44,12 +44,17 @@
   <div><h1>LockSim</h1><h2 id="name"></h2><p id="sub"></p></div>
   <div id="clock"><output id="time">0:00.0</output><span id="goal"></span></div>
 </header>
-<div id="feel" hidden aria-hidden="true"><canvas></canvas><p><b>Pressure</b><i>Rotation</i><span></span></p></div>
+<div id="feel" hidden aria-hidden="true"><canvas></canvas><p><b>Pin push</b><i>Core turn</i><span></span></p></div>
 <div id="count" hidden></div>
 <section id="result" hidden aria-live="polite"><h2 id="rT"></h2><p id="rS"></p><div id="rB"></div><p id="rN"></p><div class="row"><button id="share">Share lock</button><button id="again">Pick it again</button><button id="next" class="go">Next lock</button></div></section>
 <section id="rack" hidden aria-label="Choose a lock"><div class="top"><h2>Choose a lock</h2><button id="close">Close</button></div><div id="list"></div><p>Open a closed lock in a belt test to earn its belt. Locksport has two rules: only pick locks you own, and never pick one that is in use.</p></section>
 <section id="install" hidden aria-label="Install LockSim"><img src="icon-192.png" alt="" width="56" height="56"><div><h2>Add LockSim to your home screen</h2><p id="inHow">It opens full screen, like an app.</p></div><div class="row"><button id="inNo">Not now</button><button id="inYes" class="go">Install</button></div></section>
 <section id="hookMenu" hidden aria-label="Choose a hook"><h2>Sparrows hooks</h2><div id="hookList"></div><p>Shapes drawn by eye from Sparrows product photos. LockSim is not affiliated with Sparrows.</p></section>
+<section id="tune" hidden aria-label="Feel settings"><div class="top"><h2>Feel</h2><button id="tuneX">Close</button></div>
+  <div class="m" id="sensRow"><label for="sens">Pick sensitivity <output id="sensO"></output></label><input id="sens" type="range" min="0.3" max="2" step="0.05"></div>
+  <div id="vibRow"><span id="vibL">Vibration</span><fieldset id="vib" aria-labelledby="vibL"><button data-v="0">Off</button><button data-v="1">Normal</button><button data-v="2">Strong</button></fieldset></div>
+  <p id="noVib" hidden>This browser does not let web pages vibrate the phone.</p>
+  <h3>Reading the chart</h3><p>It shows the last few seconds of what your hands would feel. <b>Gold</b> is how hard the pin pushes back: a low bump is just its spring, a high one is a binding pin. <i>Green</i> is the core turning: a small step up means a pin set, a big jump means a false set. White lines mark each click.</p></section>
 <footer>
   <p id="cap" aria-live="polite"></p>
   <div id="meters">
@@ -61,7 +66,7 @@
     <button id="locks" aria-haspopup="true" aria-controls="rack"><span>Locks</span><i aria-hidden="true"></i></button>
     <fieldset id="modes"><legend>Mode</legend><button data-v="practice" aria-pressed="true">Practice</button><button data-v="blind">Closed</button><button data-v="belt">Belt test</button><button data-v="heat" aria-label="Race 3 locks">Race</button></fieldset>
     <fieldset id="tools"><legend>Pick</legend></fieldset>
-    <button id="demo">Show me</button><button id="reset" aria-label="Reset lock">Reset</button><button id="repin">New pins</button><button id="hap" hidden>Vibration</button><button id="snd" aria-pressed="true">Sound</button>
+    <button id="demo">Show me</button><button id="reset" aria-label="Reset lock">Reset</button><button id="repin">New pins</button><button id="feelBtn" aria-haspopup="true" aria-expanded="false" aria-controls="tune">Feel</button><button id="snd" aria-pressed="true">Sound</button>
   </div>
 </footer>
 <script type="module" src="main.js"></script>

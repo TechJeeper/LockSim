@@ -36,9 +36,10 @@ function start(mode, keep) { if (view && st.mode) st.hold = st.hold && mode === 
 function demo() { if (st.demo) { stopDemo(); return } load(); st.demo = new Tour(lock, save.toured); save.toured = 1; st.cheat = true; st.clock = 0; st.run = false; text('demo', 'Take over') }
 function stopDemo() { if (!st.demo) return; st.demo = null; st.cheat = false; st.clock = 0; st.run = false; text('demo', 'Show me'); load() }
 /* Vibration, where the browser has it (Android; not iPhone). A new pattern cancels the last, so small ones never cut off big ones. */
-const canBuzz = !!navigator.vibrate && matchMedia('(any-pointer:coarse)').matches, BUZZ = { touch: [10, 1], give: [14, 1], set: [24, 2], drop: [[18, 50, 18], 3], false: [[45, 40, 20], 3], over: [70, 3], open: [[30, 50, 30, 50, 130], 4] };
+const canBuzz = !!navigator.vibrate && matchMedia('(any-pointer:coarse)').matches, BUZZ = { touch: [28, 1], give: [32, 1], set: [65, 2], drop: [[40, 60, 40], 3], false: [[90, 50, 45], 3], over: [150, 3], open: [[60, 50, 60, 50, 240], 4] };   // ms: phone motors need about 25 to be felt, and length is the only strength control a page gets
+save.vib ??= save.still ? 0 : 1; save.sens ??= 1;
 let buzzEnd = 0, buzzRank = 0, pressed = -1;
-function buzz(k) { if (!canBuzz || save.still || !navigator.userActivation?.hasBeenActive) return; const [p, rank] = BUZZ[k], now = performance.now(); if (now < buzzEnd && rank <= buzzRank || rank === 1 && now < buzzEnd + 90) return; navigator.vibrate(p); buzzRank = rank; buzzEnd = now + [].concat(p).reduce((a, b) => a + b, 0) }
+function buzz(k) { if (!canBuzz || !save.vib || !navigator.userActivation?.hasBeenActive) return; const [q, rank] = BUZZ[k], p = [].concat(q).map((v, i) => i % 2 || save.vib < 2 ? v : Math.round(v * 1.8)), now = performance.now(); if (now < buzzEnd && rank <= buzzRank || rank === 1 && now < buzzEnd + 90) return; navigator.vibrate(p); buzzRank = rank; buzzEnd = now + p.reduce((a, b) => a + b, 0) }
 function say(s, hold = 0) { if (st.sayT > 0 && !hold) return; st.sayT = hold; text('cap', s) }
 
 /* What a coach at your shoulder would say. Closed locks get only what your hands and ears could tell you. */
@@ -95,14 +96,20 @@ $('tools').onclick = e => { const v = e.target.dataset.v; if (v) setTool(v) };
 $('modes').onclick = e => e.target.dataset.v && start(e.target.dataset.v);
 $('ten').oninput = e => { const f = +e.target.value; if (st.demo) stopDemo(); setF(f) };
 // a mouse or finger press must not leave the keyboard stuck on the control it touched
-addEventListener('click', e => { if (e.detail && !e.target.closest('#rack,#hookMenu,#locks,#hooks')) document.activeElement?.blur() }); $('ten').addEventListener('pointerup', () => $('ten').blur());
+addEventListener('click', e => { if (e.detail && !e.target.closest('#rack,#hookMenu,#locks,#hooks,#tune,#feelBtn')) document.activeElement?.blur() }); $('ten').addEventListener('pointerup', () => $('ten').blur());
 $('share').onclick = async () => { const u = `${SITE}?lock=${st.li + 1}&pins=${st.seed}${st.mode === 'belt' && st.clock ? `&t=${st.clock.toFixed(1)}` : ''}`; try { if (touch && navigator.share) await navigator.share({ title: 'LockSim', text: `Can you open this ${def().belt.toLowerCase()} belt lock faster?`, url: u }); else { await navigator.clipboard.writeText(u); text('share', 'Link copied') } } catch (e) { if (e.name !== 'AbortError') { $('rN').textContent = u; $('rN').style.userSelect = 'text' } } };
 $('demo').onclick = demo; $('repin').onclick = () => { st.shared = null; st.seed = fresh(); start(st.mode, true) };
 $('locks').onclick = rack; $('close').onclick = () => { $('rack').hidden = true; $('locks').focus() };
 $('list').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.shared = null; st.li = +b.dataset.i; save.li = st.li; store(); st.seed = 1; $('rack').hidden = true; text('demo', 'Show me'); start(st.mode) };
 $('again').onclick = $('reset').onclick = () => start(st.mode); $('next').onclick = () => { if (st.expired) start('practice'); else if (st.mode === 'practice') start('blind'); else if (st.mode === 'blind') start('belt'); else if (st.shared) { st.shared = null; start('belt') } else if (st.li < 7) { st.li++; save.li = st.li; store(); st.seed = 1; start(st.mode) } else start('heat') };
 $('snd').onclick = () => { st.muted = !st.muted; $('snd').setAttribute('aria-pressed', !st.muted); snd.wake(); snd.mute(st.muted) };
-$('hap').hidden = !canBuzz; $('hap').setAttribute('aria-pressed', !save.still); $('hap').onclick = () => { save.still = !save.still; store(); $('hap').setAttribute('aria-pressed', !save.still); if (save.still) navigator.vibrate(0); else buzz('set') };
+/* Feel: how far the pick moves per finger stroke, how hard the phone buzzes, and what the chart means */
+const coarse = matchMedia('(any-pointer:coarse)').matches; $('sensRow').hidden = !coarse; $('vibRow').hidden = !canBuzz; $('noVib').hidden = !coarse || !!navigator.vibrate;
+function tune(open, focus) { const m = $('tune'); if (m.hidden === !open) return; m.hidden = !open; $('feelBtn').setAttribute('aria-expanded', open); if (open) $('tuneX').focus(); else if (focus) $('feelBtn').focus() }
+function showTune() { $('sens').value = save.sens; text('sensO', `${Math.round(save.sens * 100)}%`); for (const b of $('vib').children) if (b.dataset.v) b.setAttribute('aria-pressed', +b.dataset.v === save.vib) } showTune();
+$('feelBtn').onclick = () => tune($('tune').hidden); $('tuneX').onclick = () => tune(false, true); $('sens').oninput = e => { save.sens = +e.target.value; store(); showTune() };
+$('vib').onclick = e => { const v = e.target.dataset.v; if (!v) return; save.vib = +v; store(); showTune(); if (save.vib) { buzzEnd = 0; buzz('set') } else navigator.vibrate(0) };
+addEventListener('pointerdown', e => { if (!e.target.closest('#tune,#feelBtn')) tune(false) }, true);
 addEventListener('pointerdown', () => snd.wake(), true); addEventListener('keydown', () => snd.wake(), true);
 canvas.oncontextmenu = e => e.preventDefault();
 canvas.onpointerdown = e => { if (st.demo) stopDemo(); pts.set(e.pointerId, [e.clientX, e.clientY, e.button]); canvas.setPointerCapture(e.pointerId); gap = 0 };
@@ -111,10 +118,10 @@ canvas.onpointermove = e => { const p = pts.get(e.pointerId), dx = p ? e.clientX
   if (p && (p[2] === 2 || e.shiftKey || pts.size === 2)) { const k = pts.size === 2 ? .5 : 1; view.user.az = clamp(view.user.az - dx * .006 * k, -1.2, 1.2); view.user.el = clamp(view.user.el + dy * .005 * k, -.3, 1.1);
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) view.user.z = clamp(view.user.z * gap / d, .4, 1.6); gap = d } return }
   if (st.demo || !view) return;
-  if (e.pointerType === 'mouse') { const q = view.at(e.clientX, e.clientY); if (q) { st.tx = q.x; st.ty = q.y } } else if (p) { const m = view.mm; st.tx += dx / m; st.ty -= dy / m * .8 }
+  if (e.pointerType === 'mouse') { const q = view.at(e.clientX, e.clientY); if (q) { st.tx = q.x; st.ty = q.y } } else if (p) { const m = view.mm / save.sens; st.tx += dx / m * .75; st.ty -= dy / m * .4 }   // lifting is geared down most: a pin's whole travel is about 2 mm
   st.tx = clamp(st.tx, -5, lock.len); st.ty = clamp(st.ty, -3, 5.2) };
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || e.shiftKey) { view.user.z = clamp(view.user.z * Math.exp((e.deltaY || e.deltaX) * .001), .4, 1.6); return } if (st.demo) stopDemo(); setF(st.F - Math.sign(e.deltaY) * Math.min(.6, Math.abs(e.deltaY) * .0016)) }, { passive: false });
-addEventListener('keydown', e => { if (e.key === 'Escape') { $('rack').hidden = true; hookMenu(false, true) } if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('#rack,#hookMenu')) return; const k = e.key.toLowerCase(), on = e.target; if (k === ' ' && on.matches?.('button') || k.startsWith('arrow') && on === $('ten')) return; if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 's', ' '].includes(k)) { e.preventDefault(); if (st.demo) stopDemo(); keys[k] = 1; if (k === ' ') setF(0) } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { $('rack').hidden = true; hookMenu(false, true); tune(false, true) } if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('#rack,#hookMenu,#tune')) return; const k = e.key.toLowerCase(), on = e.target; if (k === ' ' && on.matches?.('button') || k.startsWith('arrow') && on === $('ten')) return; if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 's', ' '].includes(k)) { e.preventDefault(); if (st.demo) stopDemo(); keys[k] = 1; if (k === ' ') setF(0) } });
 addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k] });
 
 /* ---------- loop ---------- */
@@ -134,7 +141,7 @@ function tick(dt) {
   lock.step(dt, F, x, y, st.tool);
   snd.rub(lock.slide * lock.pf * .5 + (lock.pf > .3 ? Math.abs(lock.ds) * 3 : 0));
   if (Math.abs(lock.ds) > .012 && !lock.open) { snd.play('tick', clamp(Math.abs(lock.ds) * 12, .1, 1)); buzz('give') }
-  const stiff = lock.pf > .8 ? lock.pins.findIndex(p => p.pick > .5 && p.N > .12) : lock.pf < .3 ? -1 : pressed; if (stiff >= 0 && stiff !== pressed) buzz('touch'); pressed = stiff;  // the pick meets a pin that is binding
+  const stiff = lock.pf > STIFF ? lock.pins.findIndex(p => p.pick > .5 && p.N > .12) : lock.pf < .3 ? -1 : pressed; if (stiff >= 0 && stiff !== pressed) buzz('touch'); pressed = stiff;  // the pick meets a pin that is binding
   for (const e of lock.take()) { const pan = e.i == null ? 0 : e.i / lock.pins.length * .8 - .4;
     if (e.t === 'open') { snd.play('open'); buzz('open'); finish() } else if (!lock.open) { snd.play(e.t, e.t === 'set' ? 1 : .8, pan); if (BUZZ[e.t]) buzz(e.t); if (e.t === 'set' && hist.length) hist.at(-1)[2] = 1; if (e.t === 'set' && closed()) say('Click. Something set.', 1.4); if (e.t === 'drop' && closed()) say('Something dropped.', 1.4) } }
   hist.push([lock.pf, lock.angle, 0]); if (hist.length > 360) hist.shift();
@@ -148,15 +155,18 @@ function hud(dt) {
   const deg = lock.open ? 90 : lock.angle * 57.3; text('coO', lock.open ? 'Open' : deg.toFixed(1) + '°'); $('coB').style.transform = `scaleX(${clamp(deg / 8, 0, 1)})`;
   const open = !closed(), show = (open || st.mode === 'blind') && !lock.open; $('tags').hidden = !show;
   if (show) lock.pins.forEach((p, i) => { const e = $('tags').children[i], [x, y] = view.project(p.x, open ? -9.6 : 21, 0), c = open ? p.state : Math.abs(lock.px - p.x) < 1.4 ? 'near' : ''; e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (e.className !== c) { e.className = c; e.lastChild.textContent = WORD[c] || '' } });
-  const fl = closed() && !st.expired; $('feel').hidden = !fl; if (fl) feel();
+  const fl = charted(); $('feel').hidden = !fl; if (fl) feel();
   const teach = teaching(); $('parts').hidden = !teach; if (teach) { const n = lock.pins.at(-1), at = [[n.x + 1, 14.5], [n.x + 1.5, n.d + 2.8], [n.x + 1.5, n.k + 2], [lock.len - .5, -4.2]], [ex] = view.project(lock.len + 1, 6, 0);
     at.forEach(([x, y], i) => { const e = $('parts').children[i], [px, py] = view.project(x, y, 1), lead = Math.max(6, ex - px), over = Math.max(0, px + lead + 6 + PARTW[i] + 8 - innerWidth + sidebar()); e.firstChild.style.width = `${Math.max(4, lead - over).toFixed(0)}px`; e.style.transform = `translate(${px.toFixed(1)}px,${(py - 8).toFixed(1)}px)` });
     for (const [i, x, y, z, end] of [[4, lock.px - 9, lock.py - TOOLS[st.tool].h + 1.5, 0, 0], [5, -1.4, 6.35, 1, 1], [6, -5.2, -6.6, 9, 1]]) { const [px, py] = view.project(x, y, z); $('parts').children[i].style.transform = `translate(${Math.max(8, px - (end ? PARTW[i] + 6 : 0)).toFixed(1)}px,${(py - 8).toFixed(1)}px)` } }
 }
+const charted = () => !st.done && !st.expired;
+const STIFF = .5, level = f => Math.sqrt(clamp(f / 6, 0, 1));   // a square-root scale, so a spring's faint push shows beside a jammed pin's
 function feel() { const c = $('feel').firstChild, w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d) }
-  const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); const X = i => w - (hist.length - i) * w / 360, H = h - 12;
+  const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); const L = 70, X = i => w - (hist.length - i) * (w - L) / 360, H = h - 12;
   g.strokeStyle = '#f4f1e888'; g.beginPath(); hist.forEach((q, i) => { if (q[2]) { g.moveTo(X(i), 2); g.lineTo(X(i), H) } }); g.stroke();
-  for (const [k, top, col] of [[0, 6, '#f0bd5b'], [1, .14, '#8fe0d2']]) { g.strokeStyle = col; g.lineWidth = 1.8; g.beginPath(); hist.forEach((q, i) => g.lineTo(X(i), H - 2 - clamp(q[k] / top, 0, 1) * (H - 6))); g.stroke() }
+  const Y = v => H - 2 - clamp(v, 0, 1) * (H - 6), sy = Y(level(STIFF)); g.fillStyle = '#f0bd5b1c'; g.fillRect(0, 0, w, sy); g.fillStyle = '#a9c0c8'; g.font = '600 11px Barlow,sans-serif'; g.textBaseline = 'middle'; g.fillText('Stiff pin', 6, sy / 2 + 1); g.fillText('Springy pin', 6, (sy + H) / 2);
+  for (const [k, f, col] of [[1, v => v / .14, '#8fe0d2'], [0, level, '#f0bd5b']]) { g.strokeStyle = col; g.lineWidth = 1.8; g.beginPath(); hist.forEach((q, i) => g.lineTo(X(i), Y(f(q[k])))); g.stroke() }
   g.fillStyle = '#2a4b58'; for (let m = 0; m < lock.len; m += 5) g.fillRect(6 + m / lock.len * (w - 12), h - 9, 1.5, 7); g.fillStyle = '#f0bd5b'; g.fillRect(4 + clamp(lock.px / lock.len, 0, 1) * (w - 12), h - 10, 4, 9);
   $('feel').querySelector('span').textContent = `Depth ${Math.max(0, lock.px).toFixed(1)} mm` }
 const PARTS = ['Spring', 'Driver pin', 'Key pin', 'Core', 'Pick', 'Shear line', 'Tension wrench'], PARTW = []; $('parts').innerHTML = PARTS.map((p, i) => `<span>${i < 4 ? '<i></i>' : ''}<b>${p}</b></span>`).join('');
@@ -168,7 +178,7 @@ function boot(d) {
   const q = new URLSearchParams(location.search), ql = +q.get('lock'), qp = +q.get('pins'), qt = +q.get('t');
   if (Number.isInteger(ql) && ql >= 1 && ql <= 8 && Number.isInteger(qp) && qp > 0 && qp <= 1e7) { st.shared = { seed: qp, t: qt > 0 && qt < 3600 ? qt : 0 }; st.li = ql - 1; st.hold = true; const go = e => { if (e.type === 'keydown' || e.target === canvas) { st.hold = false; removeEventListener('pointerdown', go); removeEventListener('keydown', go) } }; addEventListener('pointerdown', go); addEventListener('keydown', go) }
   start(st.shared ? 'belt' : 'practice', !st.shared); fit(); if (!st.shared && d.li == null && !matchMedia('(prefers-reduced-motion:reduce)').matches) demo(); $('load').remove();
-  const frame = dt => { tick(dt); view.draw(dt, { lock, tool: st.tool, F: st.F, blind: closed(), padTop: pads[0] + (closed() ? sidebar() ? 26 : innerWidth < 720 ? 74 : 0 : 0), padBottom: pads[1], teach: teaching(), fitRight: sidebar(), padRight: !$('result').hidden && innerWidth > 900 ? 380 : 0 }); hud(dt); offerInstall(dt) };
+  const frame = dt => { tick(dt); view.draw(dt, { lock, tool: st.tool, F: st.F, blind: closed(), padTop: pads[0] + (charted() ? sidebar() ? 50 : innerWidth < 720 ? 84 : 0 : 0), padBottom: pads[1], teach: teaching(), fitRight: sidebar(), padRight: !$('result').hidden && innerWidth > 900 ? 380 : 0 }); hud(dt); offerInstall(dt) };
   const loop = now => { const raw = (now - last) / 1000, dt = clamp(raw, .001, .05); last = now; if (st.run && timed() && raw > dt) { st.clock += raw - dt; lock.time += raw - dt }   // hiding the tab does not stop a test clock
     frame(dt); slow = raw > .034 && raw < .3 ? slow + 1 : Math.max(0, slow - 1); if (slow > 40 && dpr > .8) { dpr = Math.max(.75, dpr * .8); slow = 0; fit() } requestAnimationFrame(loop) }; requestAnimationFrame(loop);
   self.sim = { st, frame, get lock() { return lock }, view, start, demo };
@@ -178,7 +188,7 @@ const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform =
 addEventListener('beforeinstallprompt', e => { if (touch) { e.preventDefault(); askInstall = e } });
 addEventListener('appinstalled', () => { save.asked = 1; store(); $('install').hidden = true });
 function offerInstall(dt) { if (save.asked || !touch || self !== top || navigator.standalone || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches || !(askInstall || iOS)) return;
-  if (!st.demo) played += dt; const quiet = !st.demo && !timed() && $('rack').hidden && $('hookMenu').hidden && !pts.size; if (!quiet || !(lock.open && st.done && played > 3 || played > 60 && st.F < .15)) return;
+  if (!st.demo) played += dt; const quiet = !st.demo && !timed() && $('rack').hidden && $('hookMenu').hidden && $('tune').hidden && !pts.size; if (!quiet || !(lock.open && st.done && played > 3 || played > 60 && st.F < .15)) return;
   save.asked = 1; store(); if (!askInstall) { text('inHow', 'Tap the Share button in your browser, then “Add to Home Screen”.'); $('inYes').hidden = true; text('inNo', 'Got it') } $('install').hidden = false }
 $('inNo').onclick = () => { $('install').hidden = true };
 $('inYes').onclick = async () => { $('install').hidden = true; const p = askInstall; askInstall = null; await p?.prompt() };
