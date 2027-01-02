@@ -133,10 +133,12 @@ export class Lock {
     for (let i = 0; i < n; i++) {
       const p = P[i], kt = p.k + p.K, was = p.state;
       const held = p.d > R - .085 && kt <= R + LIP && this.s > p.m + .02;   // pressed up against the ledge still counts as set
-      let st = held ? 'set' : kt > R + LIP && p.d > R ? 'overset' : p.N > .12 ? (p.q > .25 ? 'false' : 'binding') : 'rest';
-      if (st === 'overset' && p.N < .05) st = 'rest';
+      // each state is easier to stay in than to enter, so a pin near a limit does not flicker
+      const jam = was === 'binding' || was === 'false';
+      let st = held ? 'set' : kt > R + LIP && p.d > R ? 'overset' : p.N > (jam ? .05 : .14) ? (p.q > (was === 'false' ? .2 : .27) ? 'false' : 'binding') : 'rest';
+      if (st === 'overset' && p.N < (was === 'overset' ? .02 : .05)) st = 'rest';
       // a pin that bounces past the line and settles again has not been lost: a mistake must last before it counts
-      if (st !== was && (was === 'set' || st === 'overset') && !this.open) {
+      if (st !== was && st !== 'set' && !this.open) {
         p.grace = (p.grace || 0) + dt;
         if (p.grace < .12) st = was;
         else { p.grace = 0; if (was === 'set') { this.order = this.order.filter(o => o.i !== i); if (st !== 'overset') { this.drops++; this.events.push({ t: 'drop', i }) } } }

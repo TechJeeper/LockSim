@@ -53,7 +53,7 @@ function coach() {
   if (F > 5) return `Far too much tension: several pins jam and none will move. ${less} to 25–50 g.`;
   let i = w('overset'); if (i >= 0) return `Pin ${i + 1} is overset: lifted too far and trapped above the line. Lower the pick and ease the tension until it drops, or press Reset to start over.`;
   i = w('false'); if (i >= 0) return `False set: the core has caught in the narrow waist of pin ${i + 1}, a ${P[i].type} pin. Ease the tension and lift slowly so the core can turn back.`;
-  const b = P.map((p, i) => [p.N, i]).filter(a => P[a[1]].state === 'binding').sort((a, b) => b[0] - a[0]);
+  const b = P.map((p, i) => [p.N, i]).filter(a => P[a[1]].state === 'binding').map(a => a[1] === st.tip ? [a[0] * 1.5 + .1, a[1]] : a).sort((a, b) => b[0] - a[0]); st.tip = b[0]?.[1];   // keep naming the same pin unless another is clearly tighter
   if (F > 3.5) return `${b.length > 1 ? `${b.length} pins are jammed together.` : 'That is more tension than you need.'} ${less} to 25–50 g.`;
   if (b.length) return green ? `Pin ${b[0][1] + 1} is binding: jammed by the turning force. Put the pick under it and lift until it clicks.` : `Pin ${b[0][1] + 1} is binding. Lift it until the core gives and it clicks.`;
   return lock.order.length ? 'Hold that tension. It keeps the set pins from falling back.' : 'Move the pick under the pins and lift gently.';
@@ -141,7 +141,7 @@ function tick(dt) {
   lock.step(dt, F, x, y, st.tool);
   snd.rub(lock.slide * lock.pf * .5 + (lock.pf > .3 ? Math.abs(lock.ds) * 3 : 0));
   if (Math.abs(lock.ds) > .012 && !lock.open) { snd.play('tick', clamp(Math.abs(lock.ds) * 12, .1, 1)); buzz('give') }
-  const stiff = lock.pf > STIFF ? lock.pins.findIndex(p => p.pick > .5 && p.N > .12) : lock.pf < .3 ? -1 : pressed; if (stiff >= 0 && stiff !== pressed) buzz('touch'); pressed = stiff;  // the pick meets a pin that is binding
+  const stiff = lock.pf > STIFF ? lock.pins.findIndex(p => p.pick > .5 && (p.state === 'binding' || p.state === 'false')) : lock.pf < .3 ? -1 : pressed; if (stiff >= 0 && stiff !== pressed) buzz('touch'); pressed = stiff;  // the pick meets a pin that is binding
   for (const e of lock.take()) { const pan = e.i == null ? 0 : e.i / lock.pins.length * .8 - .4;
     if (e.t === 'open') { snd.play('open'); buzz('open'); finish() } else if (!lock.open) { snd.play(e.t, e.t === 'set' ? 1 : .8, pan); if (BUZZ[e.t]) buzz(e.t); if (e.t === 'set' && hist.length) hist.at(-1)[2] = 1; if (e.t === 'set' && closed()) say('Click. Something set.', 1.4); if (e.t === 'drop' && closed()) say('Something dropped.', 1.4) } }
   hist.push([lock.pf, lock.angle, 0]); if (hist.length > 360) hist.shift();
